@@ -19,6 +19,7 @@ int main(){
     auto start = std::chrono::steady_clock::now();
     auto deadline = start + std::chrono::seconds(RUNTIME);
     int iteration = 0;
+    int since_reset = 0;
 
     // Loading the dataset and store it into a 2 dimension vector
     std::cout << "Repertoire de travail : " << std::filesystem::current_path() << std::endl;
@@ -51,7 +52,7 @@ int main(){
         solutions.resize(ANTS_PER_CYCLE);
 
         // We generate the paralelized solutions
-#pragma omp parallel for schedule(static)
+        #pragma omp parallel for schedule(static)
         for (int i = 0; i < ANTS_PER_CYCLE; i++) {
             solutions[i] = new Solution(dataset, nbr_machines, nbr_jobs, &pheromones);
         }
@@ -65,7 +66,13 @@ int main(){
 
         // We check if this ant is better than the previous best one
         if (best_solution.empty() || meilleure->get_makespan() < best_solution[0]->get_makespan()) {
-            if (!best_solution.empty()) delete best_solution[0];
+            if (!best_solution.empty()) {
+                delete best_solution[0];
+            }
+            else {
+                pheromones.set(meilleure->get_makespan());
+            }
+                
             best_solution.assign(1, meilleure);
 
             long long elapsed_ms = std::chrono::duration_cast<std::chrono::milliseconds>(
@@ -73,11 +80,12 @@ int main(){
             std::cout << "nouveau meilleur : " << meilleure->get_makespan() << " (iteration " << iteration << ", " << elapsed_ms << " ms)" << std::endl;
         }
 
-        // Evaporation of the pheromones and update off the pheromone for the best solution
-        pheromones.evaporate();
+        Solution* depot = (++cycle % GLOBAL_BEST_EVERY == 0)? best_solution[0] : meilleure;
 
-        Solution* depot = (++cycle % GLOBAL_BEST_EVERY == 0) ? best_solution[0] : meilleure;
         int makespan = depot->get_makespan();
+        // Evaporation of the pheromones and update off the pheromone for the best solution
+
+        pheromones.evaporate(best_solution[0]->get_makespan());
         std::vector<Machine*>& machines = depot->get_machines();
 
         for (int m = 0; m < (int)machines.size(); m++) {
@@ -85,10 +93,20 @@ int main(){
             int n = planning.size();
             if (n == 0) continue;
 
-            pheromones.update(m, 0, planning[0].job, makespan);
-            for (int k = 0; k < n - 1; k++)
-                pheromones.update(m, planning[k].job + 1, planning[k + 1].job, makespan);
-            pheromones.update(m, planning[n - 1].job + 1, nbr_jobs, makespan);
+            pheromones.update(m, 0, planning[0].job, makespan, best_solution[0]->get_makespan());
+            for (int k = 0; k < n - 1; k++) {
+                pheromones.update(m, planning[k].job + 1, planning[k + 1].job, makespan, best_solution[0]->get_makespan());
+            }
+            pheromones.update(m, planning[n - 1].job + 1, nbr_jobs, makespan, best_solution[0]->get_makespan());
+        }
+
+        if (cycle % 2000 == 0) {
+            long long sum = 0;
+            for (Solution* s : solutions) sum += s->get_makespan();
+            std::cout << "cycle " << cycle
+                << " | moyenne : " << sum / (long long)solutions.size()
+                << " | meilleure du cycle : " << meilleure->get_makespan()
+                << " | global : " << best_solution[0]->get_makespan() << std::endl;
         }
 
         // We delete all the solution exept the best one and clear the vector containing them so that we can use them again on the next itération
@@ -105,12 +123,6 @@ int main(){
     // When the timer ends, the last solutions are not evaluated, so we free them here
     for (Solution* s : solutions) delete s;
     solutions.clear();
-
-    // RUNTIME = 0 (or too short for one cycle) : no solution has been computed
-    if (best_solution.empty()) {
-        std::cerr << "Aucune solution calculee (RUNTIME trop court)" << std::endl;
-        return 1;
-    }
 
     std::cout << "makespan : " << best_solution[0]->get_makespan() << std::endl;
 

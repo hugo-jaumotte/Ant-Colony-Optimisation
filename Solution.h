@@ -5,6 +5,8 @@
 #include <random>
 #include <algorithm>
 
+#define BETA 1
+
 class Solution
 {
 private:

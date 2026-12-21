@@ -59,7 +59,7 @@ Solution::Solution(std::vector<std::vector<int>>& dataset, int nbr_machines, int
             if (dataset[j][next_op[j] * 2] != m_star) continue;
             if (std::max(job_ready[j], machine_ready[m_star]) >= c_star) continue;
 
-            float pheromone = pheromones->get(m_star, past, j) * remaining[j] * remaining[j];
+            float pheromone = pheromones->get(m_star, past, j) * std::pow(remaining[j],BETA);
             weights.push_back(pheromone);
             free_jobs.push_back(j);
             divider += pheromone;
