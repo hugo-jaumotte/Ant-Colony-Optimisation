@@ -104,3 +104,33 @@ bool save_json(const std::string& dataset_path, int makespan, std::vector<Machin
     std::cout << "Resultat ecrit dans : " << out_path.string() << std::endl;
     return true;
 }
+
+float vect_mean(const std::vector<int>& valeurs) {
+    if (valeurs.empty())
+        throw std::invalid_argument("Vecteur vide");
+
+    return static_cast<double>(
+        std::accumulate(valeurs.begin(), valeurs.end(), 0LL)
+        ) / valeurs.size();
+}
+
+int minimum(const std::vector<int>& valeurs) {
+    if (valeurs.empty())
+        throw std::invalid_argument("Vecteur vide");
+
+    return *std::min_element(valeurs.begin(), valeurs.end());
+}
+
+float variance(const std::vector<int>& valeurs, float moyenne) {
+    if (valeurs.empty())
+        throw std::invalid_argument("Vecteur vide");
+
+    double somme = 0.0;
+
+    for (int valeur : valeurs) {
+        double ecart = valeur - moyenne;
+        somme += ecart * ecart;
+    }
+
+    return somme / valeurs.size();
+}
